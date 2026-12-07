@@ -1,14 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, expect, it } from "vitest";
-import { env } from "../src/config/env.js";
+import "../scripts/check-test-db.js";
 import { pool } from "../src/db/index.js";
-
-if (
-  env.NODE_ENV !== "test" ||
-  new URL(env.DATABASE_URL).pathname !== "/clockit_test"
-) {
-  throw new Error("Database tests must use clockit_test");
-}
 
 afterAll(async () => {
   await pool.end();
@@ -21,14 +14,14 @@ it("rejects duplicate user emails", async () => {
   try {
     await client.query("BEGIN");
     await client.query(
-      "INSERT INTO users (name, age, email) VALUES ($1, $2, $3)",
-      ["Test User", 25, email],
+      'INSERT INTO "user" (id, name, email) VALUES ($1, $2, $3)',
+      [randomUUID(), "Test User", email],
     );
 
     await expect(
-      client.query("INSERT INTO users (name, age, email) VALUES ($1, $2, $3)", [
+      client.query('INSERT INTO "user" (id, name, email) VALUES ($1, $2, $3)', [
+        randomUUID(),
         "Another User",
-        30,
         email,
       ]),
     ).rejects.toMatchObject({ code: "23505" });
@@ -37,5 +30,3 @@ it("rejects duplicate user emails", async () => {
     client.release();
   }
 });
-
-// DOTENV_CONFIG_PATH=.env.test NODE_ENV=test pnpm test

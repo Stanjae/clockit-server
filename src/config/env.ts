@@ -10,6 +10,9 @@ const envSchema = z.object({
   DATABASE_URL: z.string().min(1),
   BETTER_AUTH_SECRET: z.string().min(32),
   BETTER_AUTH_URL: z.url(),
+  EMAIL_FROM: z.string().min(1),
+  RESEND_API_KEY: z.string().min(1),
+  APP_NAME: z.string().min(1),
 });
 
 export const env = envSchema.parse(process.env);
