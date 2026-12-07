@@ -1,1 +1,2 @@
-export * from "./users.schema";
+export * from "./auth-schema.js";
+export * from "./organization-schema.js";

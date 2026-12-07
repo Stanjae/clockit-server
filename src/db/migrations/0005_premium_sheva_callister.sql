@@ -1,0 +1,1 @@
+ALTER TABLE "organization_settings" ALTER COLUMN "organization_id" SET DATA TYPE uuid;

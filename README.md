@@ -1,8 +1,7 @@
 # Clockit Server
 
-A Node.js, Express, and TypeScript backend using PostgreSQL and Drizzle ORM. The
-project is in its foundation stage: health endpoints and an initial database
-schema are present; Better Auth is a dependency but is not yet integrated.
+A Node.js, Express, and TypeScript backend using PostgreSQL, Drizzle ORM, and
+Better Auth. The project is in its foundation stage.
 
 ## Prerequisites
 
@@ -29,7 +28,9 @@ Run the following commands from the project directory.
    Review `WEB_ORIGIN` and `BETTER_AUTH_URL` for your local setup. The API
    defaults to port 4000.
 
-3. Start PostgreSQL and apply the existing migrations:
+3. Start PostgreSQL and apply the existing migrations. Migration
+   `0002_ambiguous_snowbird.sql` drops the old `users` table and its data; review
+   it and back up any data you need before applying it to an existing database.
 
    ```sh
    docker compose up -d
@@ -58,6 +59,14 @@ curl -i http://localhost:4000/health/ready
 
 `/health/live` checks that the API responds. `/health/ready` runs a database
 query and returns 503 if it fails. `/api/v1/health` is also available.
+
+## Authentication
+
+Better Auth handles email/password sign-up and sign-in under `/api/auth`.
+Sessions use cookies; `WEB_ORIGIN` is the trusted frontend origin and
+`BETTER_AUTH_URL` is the API's public base URL. Email verification, password
+recovery, and passkeys are not configured. Do not treat this setup as
+production-ready until those requirements and deployment security are addressed.
 
 ## Database migrations
 
