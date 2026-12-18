@@ -83,6 +83,87 @@ both commands in sequence, but applies migrations without a review step. For
 deployment, apply reviewed, committed migrations as a controlled step.
 `pnpm db:studio` opens Drizzle Studio.
 
+After applying migrations, run `pnpm db:seed:roles` to create or update the
+global Owner and Employee roles. Re-running it resets their permissions to the
+defaults in `src/db/seed/roles_and_permissions.ts`. These defaults do not enforce
+authorization by themselves; application endpoints must check permissions.
+
+## Request validation
+
+Use `validateDto(schema, source)` as route middleware. The source is `"body"`
+(the default), `"params"`, or `"query"`. Successful parsed values, including
+Zod transforms, are available in `res.locals.validated[source]`; the original
+request is unchanged. Multiple validators can be chained.
+
+```ts
+router.post(
+  "/:id",
+  validateDto(paramsSchema, "params"),
+  validateDto(bodySchema),
+  (_req, res) => {
+    const { id } = res.locals.validated.params;
+    const body = res.locals.validated.body;
+    res.json({ id, body });
+  },
+);
+```
+
+Invalid input returns HTTP 400 with field-level errors. Unexpected errors,
+including errors thrown by asynchronous refinements, go to the error handler.
+
+## Organizations
+
+Authenticated system admins can manage organizations they created:
+
+- `POST /api/v1/organizations` creates an organization from `name`, `slug`,
+  and `timezone`, and adds the creator as an active Owner member. Run
+  `pnpm db:seed:roles` before creating organizations.
+- `GET /api/v1/organizations/:organizationId` retrieves an organization.
+- `PATCH /api/v1/organizations/:organizationId` updates any of `name`, `slug`,
+  and `timezone`.
+- `DELETE /api/v1/organizations/:organizationId` permanently deletes it and
+  its related records through database cascades.
+
+Slugs must be unique and use lowercase letters, numbers, and single hyphens;
+time zones must be valid IANA time-zone identifiers. An inaccessible or missing
+organization returns 404.
+
+## Subscription plans
+
+`GET /api/v1/subscription-plans` is public. For signed-in users, each plan
+includes `hasActiveSubscription`, which is true if any organization owned by
+that user has a subscription to that plan with status `active`. Anonymous
+responses omit the field. This is separate from the plan's own `isActive` flag.
+
+## Uploads
+
+Configure `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and
+`CLOUDINARY_API_SECRET` in the server environment. Authenticated users can send
+`POST /api/v1/uploads` as `multipart/form-data`, with one to five files in
+repeated `files` fields. Each file is limited to 5 MiB. JPEG, PNG, GIF, WebP,
+PDF, and UTF-8 CSV files are accepted. CSV files must use a `.csv` extension
+and the `text/csv` content type.
+
+```ts
+const form = new FormData();
+for (const file of files) form.append("files", file);
+const response = await fetch("http://localhost:4000/api/v1/uploads", {
+  method: "POST",
+  credentials: "include",
+  body: form,
+});
+const result = await response.json();
+// result.data.files contains { url, publicId } for each uploaded file.
+```
+
+The endpoint returns HTTP 201 on success, 400 for invalid files or too many
+files, and 413 when a file exceeds the size limit. Uploads are public Cloudinary
+assets: do not use this endpoint for sensitive files. Signature and CSV syntax
+checks do not scan for malware or make file contents safe to render or open.
+If an upload fails partway through, prior uploads are deleted on a best-effort
+basis and cleanup failures are logged. PDF delivery may require enabling PDF
+delivery in the Cloudinary account settings.
+
 ## Tests and checks
 
 The database tests require a separate local database named `clockit_test`.
