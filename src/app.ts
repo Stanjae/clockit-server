@@ -13,10 +13,12 @@ export const app = express();
 
 app.disable("x-powered-by");
 app.use(helmet());
-app.use(cors({
-  origin: env.WEB_ORIGIN,
-  credentials: true,
-}));
+app.use(
+  cors({
+    origin: env.WEB_ORIGIN,
+    credentials: true,
+  }),
+);
 app.use(cookieParser());
 
 // Mount Better Auth's framework handler at its documented path BEFORE
@@ -36,4 +38,9 @@ app.get("/health/ready", async (_req, res) => {
   }
 });
 app.use("/api/v1", apiRouter);
+
+// ── 404 handler ──────────────────────────────────────────────
+app.use((_req, res) => {
+  res.status(404).json({ success: false, message: "Route not found" });
+});
 app.use(errorHandler);

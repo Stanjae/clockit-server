@@ -1,0 +1,1 @@
+ALTER TABLE "organization_subscriptions" ADD COLUMN "billing_interval" "billing_interval" DEFAULT 'monthly' NOT NULL;
