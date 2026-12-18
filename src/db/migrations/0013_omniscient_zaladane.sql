@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "organization_subscription_unique_idx" ON "organization_subscriptions" USING btree ("organization_id","plan_id","id");

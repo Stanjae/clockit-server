@@ -22,6 +22,24 @@ export async function sendVerificationEmail(
   });
 }
 
+export async function sendSubscriptionPaymentReceiptEmail(
+  to: string,
+  name: string,
+  meta?: Record<string, string|number>,
+): Promise<void> {
+  await sendEmail({
+    to,
+    subject: "Subscription Payment Receipt",
+    html: `
+      <h2>Hi ${name},</h2>
+      <p>Thank you for your subscription payment.</p>
+      <p>Details:</p>
+      <pre>${JSON.stringify(meta, null, 2)}</pre>
+    `,
+    text: `Hi ${name},\n\nThank you for your subscription payment.\n\nDetails:\n${JSON.stringify(meta, null, 2)}`,
+  });
+}
+
 /* export async function sendPasswordResetEmail(
   to: string,
   token: string,
