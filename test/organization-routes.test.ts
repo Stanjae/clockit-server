@@ -23,6 +23,14 @@ beforeAll(async () => {
       name text NOT NULL,
       slug text NOT NULL CONSTRAINT organizations_slug_unique UNIQUE,
       timezone text NOT NULL,
+      logo text,
+      description text,
+      organization_type text NOT NULL,
+      phone text,
+      email text UNIQUE,
+      country text NOT NULL,
+      industry text NOT NULL,
+      status text DEFAULT 'pending',
       user_id text NOT NULL,
       created_at timestamp NOT NULL DEFAULT now(),
       updated_at timestamp NOT NULL DEFAULT now()
@@ -71,7 +79,7 @@ afterAll(async () => {
 it("validates and scopes CRUD operations to the creating system admin", async () => {
   const ownerId = randomUUID();
   const otherId = randomUUID();
-  const create = { name: "First", slug: "first", timezone: "UTC" };
+  const create = { name: "First", slug: "first", timezone: "UTC", organizationType: "Company", industry: "Technology", country: "US" };
   const asOwner = { "x-test-user": ownerId, "x-test-admin": "true" };
   const asOther = { "x-test-user": otherId, "x-test-admin": "true" };
 
@@ -79,6 +87,7 @@ it("validates and scopes CRUD operations to the creating system admin", async ()
   expect((await request(app).post("/organizations").set("x-test-user", ownerId).send(create)).status).toBe(403);
   expect((await request(app).post("/organizations").set(asOwner).send({ ...create, slug: "Bad slug" })).status).toBe(400);
   expect((await request(app).post("/organizations").set(asOwner).send({ ...create, timezone: "not-a-zone" })).status).toBe(400);
+  expect((await request(app).post("/organizations").set(asOwner).send({ ...create, country: "" })).status).toBe(400);
 
   const created = await request(app).post("/organizations").set(asOwner).send(create);
   expect(created.status).toBe(201);
@@ -115,7 +124,7 @@ it("validates and scopes CRUD operations to the creating system admin", async ()
 it("rolls back organization creation if the owner membership cannot be created", async () => {
   const response = await request(app).post("/organizations")
     .set({ "x-test-user": "membership-failure", "x-test-admin": "true" })
-    .send({ name: "Failed", slug: "failed", timezone: "UTC" });
+    .send({ name: "Failed", slug: "failed", timezone: "UTC", organizationType: "Company", industry: "Technology", country: "US" });
   expect(response.status).toBe(500);
   const result = await client.query("SELECT id FROM organizations WHERE slug = $1", ["failed"]);
   expect(result.rows).toHaveLength(0);
@@ -125,7 +134,7 @@ it("reports a missing owner role without creating an organization", async () => 
   await client.query("UPDATE roles_and_permissions SET slug = 'missing-owner' WHERE slug = 'owner'");
   const response = await request(app).post("/organizations")
     .set({ "x-test-user": randomUUID(), "x-test-admin": "true" })
-    .send({ name: "No owner", slug: "no-owner", timezone: "UTC" });
+    .send({ name: "No owner", slug: "no-owner", timezone: "UTC", organizationType: "Company", industry: "Technology", country: "US" });
   expect(response.status).toBe(500);
   expect(response.body.message).toMatch(/Owner role is not configured/);
   const result = await client.query("SELECT id FROM organizations WHERE slug = $1", ["no-owner"]);

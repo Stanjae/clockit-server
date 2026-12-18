@@ -1,4 +1,5 @@
 import express from "express";
+import { Readable } from "node:stream";
 import request from "supertest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -95,7 +96,7 @@ describe("upload endpoint", () => {
   });
 
   it("rejects missing, spoofed, malformed and empty files", async () => {
-    const upload = vi.spyOn(UploadsService, "uploadFiles");
+    const upload = vi.spyOn(UploadsService, "uploadToCloudinary");
     const missing = await request(app).post("/uploads");
     const spoofed = await request(app)
       .post("/uploads")
@@ -112,18 +113,24 @@ describe("upload endpoint", () => {
         filename: "empty.csv",
         contentType: "text/csv",
       });
+    const mixed = await request(app)
+      .post("/uploads")
+      .attach("files", csv, { filename: "data.csv", contentType: "text/csv" })
+      .attach("files", csv, { filename: "fake.png", contentType: "image/png" });
 
     expect([
       missing.status,
       spoofed.status,
       malformed.status,
       empty.status,
-    ]).toEqual([400, 400, 400, 400]);
+      mixed.status,
+    ]).toEqual([400, 400, 400, 400, 400]);
+    expect(malformed.body.message).toContain("files.0: Unsupported or invalid file content");
     expect(upload).not.toHaveBeenCalled();
   });
 
   it("enforces file size and count limits", async () => {
-    const upload = vi.spyOn(UploadsService, "uploadFiles");
+    const upload = vi.spyOn(UploadsService, "uploadToCloudinary");
     const oversized = await request(app)
       .post("/uploads")
       .attach("files", Buffer.alloc(MAX_FILE_SIZE + 1), {
@@ -145,7 +152,8 @@ describe("upload endpoint", () => {
   });
 
   it("accepts a file exactly at the size limit", async () => {
-    vi.spyOn(UploadsService, "uploadFiles").mockResolvedValue([uploaded]);
+    const upload = vi.spyOn(UploadsService, "uploadToCloudinary")
+      .mockResolvedValue({ ...uploaded, resourceType: "image" });
     const png = Buffer.alloc(MAX_FILE_SIZE);
     Buffer.from("89504e470d0a1a0a0000000d49484452", "hex").copy(png);
     const response = await request(app)
@@ -156,6 +164,7 @@ describe("upload endpoint", () => {
       });
 
     expect(response.status).toBe(201);
+    expect(upload).toHaveBeenCalledOnce();
   });
 });
 
@@ -168,7 +177,19 @@ describe("upload cleanup", () => {
     const remove = vi
       .spyOn(UploadsService, "deleteFromCloudinary")
       .mockResolvedValue();
-    const files = [{}, {}] as Express.Multer.File[];
+    const file: Express.Multer.File = {
+      fieldname: "files",
+      originalname: "data.csv",
+      encoding: "7bit",
+      mimetype: "text/csv",
+      size: csv.length,
+      buffer: csv,
+      destination: "",
+      filename: "",
+      path: "",
+      stream: Readable.from(csv),
+    };
+    const files = [file, file];
 
     await expect(UploadsService.uploadFiles(files, "folder")).rejects.toThrow(
       failure,

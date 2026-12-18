@@ -39,10 +39,7 @@ class UploadsService {
       throw new AppError(
         400,
         validation.error.issues
-          .map((issue) => ({
-            field: ["files", ...issue.path].join("."),
-            message: issue.message,
-          }))
+          .map((issue) => `${["files", ...issue.path].join(".")}: ${issue.message}`)
           .join(", "),
       );
     }

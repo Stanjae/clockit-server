@@ -76,8 +76,8 @@ it("signs up, signs in, and revokes the session on sign-out", async () => {
   expect(session.body.hasCreatedOrganization).toBe(false);
 
   await pool.query(
-    'INSERT INTO "organizations" ("name", "slug", "timezone", "user_id") VALUES ($1, $2, $3, $4)',
-    ["Test Organization", randomUUID(), "UTC", session.body.user.id],
+    'INSERT INTO "organizations" ("name", "slug", "timezone", "user_id", "organization_type", "industry", "country") VALUES ($1, $2, $3, $4, $5, $6, $7)',
+    ["Test Organization", randomUUID(), "UTC", session.body.user.id, "Company", "Technology", "US"],
   );
   const sessionWithOrganization = await request(app)
     .get("/api/auth/get-session")
